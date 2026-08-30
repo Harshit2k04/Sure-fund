@@ -1,21 +1,25 @@
-import { Resend } from "resend";
+import nodemailer from "nodemailer";
 
-const resend = new Resend(process.env.RESEND_API_KEY);
+const transporter = nodemailer.createTransport({
+  service: "gmail",
+  auth: {
+    user: process.env.GMAIL_USER,
+    pass: process.env.GMAIL_APP_PASSWORD,
+  },
+});
 
-const FROM_EMAIL = "SureFund <onboarding@resend.dev>";
-const NOTIFY_TO = process.env.NOTIFY_EMAIL_TO || "info@surefund.in";
+const FROM_EMAIL = `"SureFund Financial Services" <${process.env.GMAIL_USER}>`;
+const NOTIFY_TO = process.env.NOTIFY_EMAIL_TO || process.env.GMAIL_USER;
 
 async function send(subject: string, html: string) {
   try {
-    const result = await resend.emails.send({
+    const result = await transporter.sendMail({
       from: FROM_EMAIL,
       to: NOTIFY_TO,
       subject,
       html,
     });
-    if (result.error) {
-      console.error("Resend API error (admin notify):", result.error);
-    }
+    return result;
   } catch (err) {
     console.error("Email notification failed:", err);
   }
@@ -23,16 +27,12 @@ async function send(subject: string, html: string) {
 
 async function sendTo(toEmail: string, subject: string, html: string) {
   try {
-    const result = await resend.emails.send({
+    await transporter.sendMail({
       from: FROM_EMAIL,
       to: toEmail,
       subject,
       html,
     });
-    if (result.error) {
-      console.error("Resend API error (customer email):", result.error);
-      return false;
-    }
     return true;
   } catch (err) {
     console.error("Customer email failed:", err);
