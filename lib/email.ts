@@ -2,7 +2,7 @@ import { Resend } from "resend";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
-const FROM_EMAIL = "SureFund Financial Services <noreply@surefund.in>";
+const FROM_EMAIL = "SureFund <onboarding@resend.dev>";
 const NOTIFY_TO = process.env.NOTIFY_EMAIL_TO || "info@surefund.in";
 
 async function send(subject: string, html: string) {
