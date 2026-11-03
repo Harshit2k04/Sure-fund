@@ -1,189 +1,126 @@
-# SureFund Financial Services — Platform
+# SureFund — Loan Application & Lead Management Platform
 
-**Funding Dreams. Building Futures.**
-Lucknow, Uttar Pradesh, India | support@surefund.in | +91 6306757612
+SureFund is a web application for a loan agency (DSA) in Lucknow. Customers can apply for loans online, and the admin team can manage all the leads in one place.
 
-A complete loan-DSA platform: public marketing site, customer portal with SMS OTP
-login, a multi-step loan application wizard, and a protected admin dashboard for
-lead and application management.
+**Live website:** [https://www.surefund.in](https://www.surefund.in)  
+**Source code:** [github.com/Harshit2k04/Sure-fund](https://github.com/Harshit2k04/Sure-fund)
 
 ---
 
-## Phase 1 — Backbone
+## What problem does it solve?
 
-- **Models** (`/models`): Admin, Customer, Lead, LoanApplication, CibilRequest, Notification
-- **Auth** (`/lib/auth.ts`): JWT signing/verification for admin + customer sessions via httpOnly cookies
-- **OTP** (`/lib/otp.ts`): Twilio Verify integration (swap for MSG91/2Factor for an India-first provider)
-- **Email** (`/lib/email.ts`): Nodemailer notifications to `info@surefund.in` on new leads/applications/CIBIL requests/contact form
-- **Cloudinary** (`/lib/cloudinary.ts`): PAN/Aadhaar upload with format + 5MB size validation
-- **Qualification engine** (`/lib/qualification.ts`): implements the exact eligibility rules specified
-- **Core API routes**: OTP send/verify, admin login, leads CRUD, CIBIL requests, applications
+Loan agents usually handle customers through calls, WhatsApp and paper files. Leads get lost and customers keep asking "what is my status?".
 
-## Phase 2 — Admin Dashboard
-
-- **Route protection**: `middleware.ts` (edge redirect) + `lib/requireAdmin.ts` (real JWT check per page)
-- **Dashboard**: metric cards, recent leads, upcoming follow-up reminders
-- **Leads list**: search, status/product filters, pagination, Excel export
-- **Lead detail**: status update, notes, follow-up reminders, document viewer, delete
-- **Excel export**: `app/api/leads/export/route.ts` respects the active search/filters
-- Fully responsive — sidebar collapses into a mobile drawer
-
-## Phase 3 — Customer Portal, Application Wizard & Public Site
-
-### Customer Portal (`/portal`)
-- **OTP login** (`app/portal/(auth)/login`): mobile → OTP → verify, via existing `/api/auth/otp/*`
-- **Route protection**: `middleware.ts` now also guards `/portal/*`; `lib/requireCustomer.ts` verifies the session server-side on every page
-- **Profile** (`/portal/profile`): view/edit name, email, DOB, city, PAN (mobile is the fixed login ID)
-- **Application dashboard** (`/portal/applications`): all of a customer's applications with status
-- **Application detail + timeline** (`/portal/applications/[id]`): visual status pipeline (`StatusTimeline`), document viewer, additional-document upload
-- **Notifications center** (`/portal/notifications`): list + mark-as-read, populated automatically whenever an admin changes a lead's status (see `notifications` creation in `app/api/leads/[id]/route.ts`)
-
-New/updated API routes:
-- `GET/PATCH /api/customer/me` — profile
-- `GET /api/notifications`, `PATCH /api/notifications/[id]` — notifications
-- `GET /api/applications/[id]` — single application (owner or admin)
-- `POST /api/applications/[id]/documents` — additional document upload
-- `POST /api/leads` now attaches the logged-in customer automatically
-- `PATCH /api/leads/[id]` now creates a `Notification` when status changes
-
-### Multi-Step Loan Application (`/apply/[productType]`)
-Slugs: `personal-loan`, `business-loan`, `credit-card` (`lib/productSlug.ts`).
-
-1. **Personal Details** — name, mobile, email, DOB, city, PAN
-2. **Employment Details** — adapts to Business Details (business name/age/turnover) for Business Loan
-3. **Loan Details** — amount (relabeled "Credit Limit" for Credit Card), CIBIL, existing EMI/loan
-4. **Document Upload** — PAN + Aadhaar, client-validated (PDF/JPG/PNG, 5MB)
-5. **Review & Submit** — full summary, then calls `POST /api/leads` → `POST /api/applications`
-
-Progress for steps 1-3 auto-saves to `localStorage` per product (`lib/applyFormStorage.ts`) so a refresh doesn't lose typed data; files are never persisted to storage and must be re-selected after a hard refresh. On submit, the draft is cleared and the user lands on `/apply/success` with a reference ID.
-
-### Public Site (`(public)` route group — adds `Navbar`/`Footer`)
-- `/` — home (Hero, product cards, bank marquee, stats, free CIBIL check)
-- `/about` — company story and values
-- `/personal-loan`, `/business-loan`, `/credit-card` — product pages via shared `ProductPageTemplate`, each showing the exact eligibility rules specified
-- `/emi-calculator` — interactive client-side EMI calculator
-- `/faq` — accordion (`FaqAccordion`)
-- `/blog`, `/blog/[slug]` — static content source in `lib/blogData.ts` (swap for a real CMS later)
-- `/contact` — working contact form → `POST /api/contact` → email to `info@surefund.in`
-- `/privacy-policy`, `/terms-conditions`, `/disclaimer` — legal pages via `LegalPageLayout`
+SureFund puts everything in one system:
+- Customers apply online and track their status.
+- The admin sees every lead, updates its status and keeps notes.
 
 ---
 
-## Setup
+## What I built (Features)
+
+**For customers**
+- Pages for Personal Loan, Business Loan, Credit Card and Loan Against Property
+- EMI calculator
+- 5-step application form (personal details, employment, loan details, document upload, review)
+- Upload PAN and Aadhaar documents
+- Login with email OTP (no password needed)
+- Customer portal to see application status and notifications
+
+**For admin**
+- Secure admin login
+- Dashboard with lead counts
+- Search and filter leads
+- Update lead status (New, Contacted, Under Review, Approved, Rejected, Disbursed)
+- Add notes and follow-up reminders
+- View uploaded documents
+- Export leads to Excel
+
+**Other**
+- Automatic eligibility check (Qualified / Needs Review) based on income, CIBIL score and experience
+- Email alerts to the admin for every new lead, and a confirmation email to the customer
+- Customer gets a notification when the admin changes the status
+
+---
+
+## Tech Stack
+
+| Part | Technology |
+|---|---|
+| Frontend | Next.js 15, React, TypeScript, Tailwind CSS |
+| Backend | Next.js API routes |
+| Database | MongoDB with Mongoose |
+| Validation | Zod |
+| Authentication | JWT stored in httpOnly cookies, bcrypt for admin password |
+| File storage | Cloudinary |
+| Email | Nodemailer (Gmail) |
+
+---
+
+## How it works
+
+1. The customer fills the 5-step form on the website.
+2. The server validates the data, runs the eligibility check and saves a **Lead** in MongoDB.
+3. A **Loan Application** is created and linked to that lead.
+4. The admin gets an email and sees the lead in the dashboard.
+5. The admin changes the status, and the customer sees it in their portal.
+
+```
+Browser  →  Next.js (pages + API routes)  →  MongoDB
+                         ├→ Cloudinary (documents)
+                         └→ Gmail / Nodemailer (emails)
+```
+
+---
+
+## Database
+
+| Collection | Purpose |
+|---|---|
+| Admin | Admin account |
+| Customer | Portal user and OTP |
+| Lead | Customer's form data, status, notes |
+| LoanApplication | Formal application, linked to Lead and Customer |
+| Notification | Messages shown to the customer |
+| CibilRequest | Free CIBIL check requests |
+
+---
+
+## Run it locally
 
 ```bash
+git clone https://github.com/Harshit2k04/Sure-fund.git
+cd Sure-fund
 npm install
-cp .env.example .env.local   # fill in real MongoDB/Cloudinary/Twilio/SMTP values
-npx tsx scripts/seedAdmin.ts # creates the one admin account
+cp .env.example .env.local     # fill in your own values
+npx tsx scripts/seedAdmin.ts   # creates the admin account
 npm run dev
 ```
 
-- Public site: `http://localhost:3000/`
-- Customer portal: `http://localhost:3000/portal/login`
-- Admin dashboard: `http://localhost:3000/admin/login` (credentials from `seedAdmin.ts`)
+Open `http://localhost:3000`
 
-## Notes on third-party services
+Main pages:
+- Website: `/`
+- Customer portal: `/portal/login`
+- Admin dashboard: `/admin/login`
 
-- **OTP**: Twilio Verify is wired in `lib/otp.ts`. India-specific alternatives (MSG91,
-  2Factor, Kaleyra) work fine too — only that file needs to change.
-- **CIBIL bureau data**: no aggregator offers score lookups without a signed data-use
-  agreement, so `fetchCibilScore()` in `app/api/cibil/route.ts` is a documented
-  integration point, not a live score. The flow still captures the lead and consent
-  correctly and notifies your team to follow up manually.
-- **Blog**: currently static (`lib/blogData.ts`). Swap for a headless CMS (Sanity,
-  Contentful) or a `BlogPost` Mongo collection when ready — the page components
-  won't need structural changes.
-
-## Deployment (Vercel)
-
-1. Push this repo to GitHub.
-2. Import into Vercel, set all variables from `.env.example` in Project Settings → Environment Variables.
-3. Point `MONGODB_URI` at your Atlas cluster (whitelist `0.0.0.0/0` or Vercel's IPs).
-4. Deploy — Next.js API routes run as serverless functions automatically.
+**Environment variables needed:** `MONGODB_URI`, `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_DEFAULT_PASSWORD`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `NOTIFY_EMAIL_TO`
 
 ---
 
-## Final Project Tree
+## Limitations and future improvements
 
-```
-surefund/
-├── .env.example
-├── README.md
-├── next.config.js
-├── package.json
-├── postcss.config.js
-├── tailwind.config.ts
-├── tsconfig.json
-├── middleware.ts
-├── scripts/
-│   └── seedAdmin.ts
-├── models/
-│   ├── Admin.ts
-│   ├── CibilRequest.ts
-│   ├── Customer.ts
-│   ├── Lead.ts
-│   ├── LoanApplication.ts
-│   └── Notification.ts
-├── lib/
-│   ├── applyFormStorage.ts
-│   ├── auth.ts
-│   ├── blogData.ts
-│   ├── cloudinary.ts
-│   ├── constants.ts
-│   ├── email.ts
-│   ├── format.ts
-│   ├── mongodb.ts
-│   ├── otp.ts
-│   ├── productSlug.ts
-│   ├── qualification.ts
-│   ├── requireAdmin.ts
-│   └── requireCustomer.ts
-├── components/
-│   ├── Hero.tsx, ProductCards.tsx, TrustAndStats.tsx, CibilCheckForm.tsx
-│   ├── admin/    (AdminShell, Sidebar, MetricCard, Badges, LeadFilters,
-│   │              StatusUpdateForm, NotesSection, ReminderForm,
-│   │              DocumentViewer, DeleteLeadButton)
-│   ├── portal/   (PortalShell, PortalSidebar, OtpLoginForm, ProfileForm,
-│   │              StatusTimeline, NotificationItem, AdditionalDocumentUpload)
-│   ├── apply/    (ProgressBar, StepPersonalDetails, StepEmploymentDetails,
-│   │              StepLoanDetails, StepDocumentUpload, StepReview)
-│   └── site/     (Navbar, Footer, ProductPageTemplate, FaqAccordion,
-│                  ContactForm, LegalPageLayout)
-└── app/
-    ├── layout.tsx, globals.css
-    ├── (public)/            → "/", about, personal-loan, business-loan,
-    │                          credit-card, emi-calculator, faq, blog,
-    │                          blog/[slug], contact, privacy-policy,
-    │                          terms-conditions, disclaimer  (+ layout w/ Navbar/Footer)
-    ├── apply/
-    │   ├── layout.tsx
-    │   ├── [productType]/page.tsx      → 5-step wizard
-    │   └── success/page.tsx
-    ├── admin/
-    │   ├── page.tsx                    → redirect to dashboard
-    │   ├── (auth)/login/page.tsx
-    │   └── (dashboard)/                → layout (guard), dashboard, leads, leads/[id]
-    ├── portal/
-    │   ├── page.tsx                    → redirect to applications
-    │   ├── (auth)/login/page.tsx
-    │   └── (dashboard)/                → layout (guard), profile, applications,
-    │                                      applications/[id], notifications
-    └── api/
-        ├── admin/login, admin/logout
-        ├── auth/otp/send, auth/otp/verify, auth/logout
-        ├── customer/me
-        ├── leads, leads/[id], leads/export
-        ├── applications, applications/[id], applications/[id]/documents
-        ├── cibil
-        ├── notifications, notifications/[id]
-        └── contact
-```
+- CIBIL score is not fetched live yet. The form only saves the request for manual follow-up.
+- OTP is stored as plain text; hashing it and limiting wrong attempts would make it safer.
+- Only one admin account.
+- No automated tests yet.
 
-## Not yet built
+---
 
-- Shadcn UI component wiring / toast notifications (currently plain Tailwind + inline state)
-- Real CIBIL bureau integration (pending a signed data-partner agreement)
-- CMS-backed blog (currently static array)
-- Automated tests
+## License
 
-Ask for any of these next and they'll be built the same way — real, working code, not stubs.
+MIT
+
+## Author
+
+Harshit — [GitHub](https://github.com/Harshit2k04)
